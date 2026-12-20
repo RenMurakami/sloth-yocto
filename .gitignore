@@ -20,3 +20,7 @@
 # meta-sloth/kas/sloth-orin-nano-fetch.yml; this is only used by
 # sloth-orin-nano.yml.
 /tegra-demo-distro/
+
+# Local setting
+/.vscode/
+/.claude/

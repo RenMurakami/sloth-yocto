@@ -23,3 +23,7 @@
 
 # Local setting
 /.vscode/
+
+# SWUpdate signing key pair (signs the .swu files). The .key is secret.
+/sloth-swupdate.key
+/sloth-swupdate.pub

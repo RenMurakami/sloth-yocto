@@ -1,6 +1,6 @@
 # Light checks on GitHub's own machine, for every push to dev.
 # They need no build, no board and no secrets.
-name: check
+name: pipeline unit test
 
 on:
   push:

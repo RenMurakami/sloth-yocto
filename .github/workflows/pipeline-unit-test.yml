@@ -4,8 +4,7 @@ name: pipeline unit test
 
 on:
   push:
-    # feature/ci-cd: only while CI itself is being built.
-    branches: [dev, feature/ci-cd]
+    branches: [dev]
 
 permissions:
   contents: read

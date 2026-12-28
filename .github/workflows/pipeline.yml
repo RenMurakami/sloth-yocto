@@ -1,0 +1,89 @@
+# What a push goes through, in this order.  Each job starts only if the one before has
+# passed.  The quick check runs here.  CI and CD run on a PC: a build needs more disk
+# than GitHub's machines have, and only the PC reaches the board.  The Git hook of
+# `sloth-pipeline hook` starts them there, and the jobs here wait for the results.
+name: pipeline
+
+on:
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+  actions: read   # when this run began
+  statuses: read  # the results that the PC has sent
+
+# Only the newest push of a branch is built.
+concurrency:
+  group: pipeline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # It needs no build, no board and no secrets.
+  check:
+    name: 1. Quick check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # Fails if the meta-sloth commit recorded here is not pushed yet.
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - name: Shell script syntax
+        run: |
+          count=0
+          failed=0
+          while read -r file; do
+            [ -f "$file" ] || continue
+            case "$(head -n 1 "$file" | tr -d '\0')" in
+              '#!/bin/sh'*) shell=dash ;;
+              '#!'*bash*) shell=bash ;;
+              *) continue ;;
+            esac
+            count=$((count + 1))
+            echo "$shell -n $file"
+            "$shell" -n "$file" || failed=1
+          done < <(git ls-files --recurse-submodules)
+          echo "$count scripts checked"
+          [ "$count" -gt 0 ] && [ "$failed" -eq 0 ]
+
+      - name: Unit tests of sloth-pipeline
+        working-directory: meta-sloth/scripts
+        run: python3 -m unittest discover -s tests
+
+  ci:
+    name: 2. CI (build, Gate 1)
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 190
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      # Usually 10 minutes.  A build from nothing needs hours.
+      - name: Wait for the build on the PC
+        run: bash .github/scripts/wait-for-result.sh "ci (build on the PC)" 180
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  cd:
+    name: 3. CD (delivery, Gates 2 and 4)
+    needs: ci
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      # The board has one hour to start the build; it does so at the next power-on.
+      - name: Wait for the board
+        run: bash .github/scripts/wait-for-result.sh "cd (delivery to the board)" 90
+        env:
+          GH_TOKEN: ${{ github.token }}

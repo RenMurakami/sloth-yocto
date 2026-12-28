@@ -1,6 +1,10 @@
-# What a push goes through, in this order.  Each job starts only if the one before has
-# passed.  The quick check runs here.  CI and CD run on a PC: a build needs more disk
-# than GitHub's machines have, and only the PC reaches the board.  The Git hook of
+# What a push goes through, in this order:
+#   dev:   1. Quick check -> 2. CI
+#   main:  1. Quick check -> 2. CI -> 3. CD
+# Each job starts only if the one before has passed.
+#
+# The quick check runs here.  CI and CD run on a PC: a build needs more disk than
+# GitHub's machines have, and only the PC reaches the board.  The Git hook of
 # `sloth-pipeline hook` starts them there, and the jobs here wait for the results.
 name: pipeline
 
